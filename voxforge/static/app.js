@@ -1,8 +1,7 @@
 /* ==========================================================================
    VoxForge Studio — Frontend Controller
-   Real-time Voice-to-TTS (Web Speech API + MediaRecorder Server STT),
-   WebSocket low-latency synthesis, Web Audio API waveform visualizer,
-   300+ Neural/Offline voices, and 7 DSP Robot FX presets.
+   Real-time Voice-to-TTS, 300+ HD Multilingual & Studio Neural Voices,
+   8 DSP FX Presets, and Virtual Microphone (Voice Input) Routing.
    ========================================================================== */
 
 (() => {
@@ -53,8 +52,9 @@
       engineEdge: "Edge Neural TTS (300+ Ses)",
       engineOffline: "Çevrimdışı (pyttsx3)",
       voiceLibrary: "TTS SES KATALOĞU",
-      filterFeatured: "Öne Çıkanlar",
-      filterAll: "Tümü",
+      filterHd: "HD · Çok Dilli",
+      filterFeatured: "Stüdyo (30+)",
+      filterAll: "Tümü (300+)",
       genderAll: "Tümü",
       genderMale: "Erkek",
       genderFemale: "Kadın",
@@ -64,6 +64,7 @@
       stateListening: "MİKROFON AKTİF",
       stateSynthesizing: "SENTEZLENİYOR",
       statePlaying: "OYNATILIYOR",
+      stateVirtualMic: "SANAL MİKROFONA GÖNDERİLDİ",
       connectedWS: "Canlı WS · Hazır",
       connectedHTTP: "HTTP · Hazır",
       offlineErr: "Sunucu bağlantısı yok",
@@ -71,6 +72,21 @@
       noSpeechDetected: "Konuşma algılanamadı. Mikrofon seviyesini kontrol edip tekrar deneyin.",
       cacheCleared: "Ses önbelleği temizlendi.",
       browserSttUnsupported: "Tarayıcı canlı STT desteklemiyor; Stüdyo Kayıt (Sunucu) moduna geçildi.",
+      vmicTitle: "SANAL MİKROFON · VOICE INPUT ÇIKIŞI",
+      vmicInactive: "KAPALI",
+      vmicActive: "AKTİF",
+      vmicEnableLabel: "Bilgisayara Voice Input Gönder",
+      vmicTest: "Test Sinyali",
+      vmicCreateLinux: "+ Sanal Mikrofon Oluştur",
+      vmicGain: "Voice Input Kazancı",
+      vmicMonitor: "Kulaklıktan da Dinle",
+      vmicGuideSummary: "Discord / OBS / Oyun için Voice Input Kurulum Rehberi",
+      vmicTestSent: "Test sinyali seçili ses çıkışına gönderildi.",
+      vmicCreated: "VoxForge_Virtual_Mic oluşturuldu ve aktif edildi.",
+      proProvidersTitle: "Opsiyonel Pro HD Motorlar (OpenAI HD / ElevenLabs)",
+      proProvidersNote: "Anahtarlar yalnızca bu oturumda RAM'de tutulur, diske yazılmaz.",
+      connect: "Bağla",
+      providerUpdated: "Pro ses motoru güncellendi.",
     },
     en: {
       modeVoice: "Voice to TTS",
@@ -116,8 +132,9 @@
       engineEdge: "Edge Neural TTS (300+ Voices)",
       engineOffline: "Offline (pyttsx3)",
       voiceLibrary: "TTS VOICE CATALOG",
-      filterFeatured: "Featured",
-      filterAll: "All",
+      filterHd: "HD · Multilingual",
+      filterFeatured: "Studio (30+)",
+      filterAll: "All (300+)",
       genderAll: "All",
       genderMale: "Male",
       genderFemale: "Female",
@@ -127,6 +144,7 @@
       stateListening: "MIC LIVE",
       stateSynthesizing: "SYNTHESIZING",
       statePlaying: "PLAYING",
+      stateVirtualMic: "SENT TO VIRTUAL MIC",
       connectedWS: "Live WS · Ready",
       connectedHTTP: "HTTP · Ready",
       offlineErr: "Server unreachable",
@@ -134,16 +152,31 @@
       noSpeechDetected: "No speech detected. Check your microphone and try again.",
       cacheCleared: "Audio cache cleared.",
       browserSttUnsupported: "Browser SpeechRecognition unavailable; switched to Server Studio mode.",
+      vmicTitle: "VIRTUAL MICROPHONE · VOICE INPUT OUTPUT",
+      vmicInactive: "OFF",
+      vmicActive: "LIVE",
+      vmicEnableLabel: "Send to Computer Voice Input",
+      vmicTest: "Test Chime",
+      vmicCreateLinux: "+ Create Virtual Mic",
+      vmicGain: "Voice Input Gain",
+      vmicMonitor: "Also Monitor in Browser",
+      vmicGuideSummary: "Setup Guide for Discord / OBS / Games Voice Input",
+      vmicTestSent: "Test chime sent to selected output device.",
+      vmicCreated: "VoxForge_Virtual_Mic created and enabled.",
+      proProvidersTitle: "Optional Pro HD Engines (OpenAI HD / ElevenLabs)",
+      proProvidersNote: "Keys stay in memory for this session only and are never saved to disk.",
+      connect: "Connect",
+      providerUpdated: "Pro voice provider updated.",
     },
   };
 
   const SAMPLES = {
-    tr1: "Sistemler çevrimiçi. VoxForge yapay zeka ses motoru yüksek hız ve yüksek tutarlılıkla çalışıyor.",
-    tr2: "Merhaba! Konuşmanız artık anında doğal nöral seslere veya robot efektlerine dönüştürülüyor.",
-    en1: "All acoustic modules are online. Real-time neural voice synthesis and robotic filters engaged.",
+    tr1: "Sistemler çevrimiçi. VoxForge yüksek kaliteli ses motoru ve sanal mikrofon hattı aktif.",
+    tr2: "Merhaba! Konuşmanız artık anında yüksek çözünürlüklü stüdyo seslerine veya robot efektlerine dönüşüyor.",
+    en1: "All acoustic modules are online. High-definition neural voice synthesis and virtual microphone engaged.",
   };
 
-  const STORAGE_KEY = "voxforge_studio_prefs_v2";
+  const STORAGE_KEY = "voxforge_studio_prefs_v21";
 
   const state = {
     uiLang: "tr",
@@ -151,8 +184,8 @@
     voices: [],
     fxPresets: [],
     sttLanguages: [],
-    selectedVoice: "tr-TR-AhmetNeural",
-    selectedFx: "robot",
+    selectedVoice: "en-US-AndrewMultilingualNeural",
+    selectedFx: "studio",
     fxIntensity: 0.78,
     rate: 0,
     pitch: 0,
@@ -162,7 +195,7 @@
     sttLanguage: "tr-TR",
     autoSpeak: true,
     continuous: true,
-    localeFilter: "featured",
+    localeFilter: "hd",
     genderFilter: "all",
     voiceQuery: "",
     isListening: false,
@@ -170,14 +203,15 @@
     wsConnected: false,
     currentTake: null,
     history: [],
+    audioDevices: [],
+    vmicStatus: null,
+    vmicMonitorBrowser: true,
   };
 
-  // Runtime handles
   let ws = null;
   let wsPending = new Map();
   let reqSeq = 0;
 
-  // Audio playback & Web Audio API visualizer
   const audioEl = new Audio();
   audioEl.crossOrigin = "anonymous";
   let audioCtx = null;
@@ -188,14 +222,12 @@
   let micSourceNode = null;
   let activeAnalyser = null;
 
-  // Speech recognition / recording
   let browserRecognition = null;
   let mediaRecorder = null;
   let recordedChunks = [];
   let recTimerId = null;
   let recStartTime = 0;
 
-  // DOM refs
   const dom = {};
 
   function cacheDom() {
@@ -214,6 +246,11 @@
       "rate-slider", "rate-val", "pitch-slider", "pitch-val", "volume-slider",
       "volume-val", "tts-engine-select", "reset-tuning-btn", "voice-count-badge",
       "voice-search-input", "locale-filter-pills", "voice-list", "toast-container",
+      "vmic-status-badge", "vmic-enable-toggle", "vmic-device-select",
+      "vmic-refresh-btn", "vmic-test-btn", "vmic-create-linux-btn",
+      "vmic-gain-slider", "vmic-gain-val", "vmic-monitor-toggle", "vmic-guide-body",
+      "openai-key-input", "save-openai-key-btn", "elevenlabs-key-input",
+      "save-elevenlabs-key-btn",
     ];
     ids.forEach((id) => {
       dom[id] = document.getElementById(id);
@@ -239,6 +276,9 @@
       if (saved.sttLanguage) state.sttLanguage = saved.sttLanguage;
       if (typeof saved.autoSpeak === "boolean") state.autoSpeak = saved.autoSpeak;
       if (typeof saved.continuous === "boolean") state.continuous = saved.continuous;
+      if (typeof saved.vmicMonitorBrowser === "boolean") {
+        state.vmicMonitorBrowser = saved.vmicMonitorBrowser;
+      }
     } catch {
       // Ignore storage errors
     }
@@ -261,6 +301,7 @@
           sttLanguage: state.sttLanguage,
           autoSpeak: state.autoSpeak,
           continuous: state.continuous,
+          vmicMonitorBrowser: state.vmicMonitorBrowser,
         })
       );
     } catch {
@@ -285,10 +326,12 @@
     document.documentElement.lang = state.uiLang;
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       if (el.id === "current-take-meta" && state.currentTake) return;
+      if (el.id === "vmic-status-badge" && state.vmicStatus) return;
       const key = el.getAttribute("data-i18n");
       if (key) el.textContent = t(key);
     });
     renderFxGrid();
+    renderVirtualMicUI();
     updateActiveVoiceBanner();
     updateMicButtonUI();
     updateConnectionUI();
@@ -368,6 +411,100 @@
   }
 
   // =========================================================================
+  // Virtual Microphone / Voice Input Routing
+  // =========================================================================
+
+  async function loadAudioDevices(refresh = false) {
+    try {
+      const resp = await fetch(`/api/audio/devices?refresh=${refresh ? "true" : "false"}`);
+      const data = await resp.json();
+      state.audioDevices = data.devices || [];
+      state.vmicStatus = data.status || null;
+      renderVirtualMicUI();
+    } catch (err) {
+      console.warn("Audio devices fetch error:", err);
+    }
+  }
+
+  function renderVirtualMicUI() {
+    const select = dom["vmic-device-select"];
+    const status = state.vmicStatus;
+    if (!select) return;
+
+    select.innerHTML = "";
+    if (!state.audioDevices.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent =
+        state.uiLang === "en"
+          ? "No output audio devices detected on host"
+          : "Bu cihazda ses çıkış aygıtı bulunamadı";
+      select.appendChild(opt);
+    } else {
+      state.audioDevices.forEach((dev) => {
+        const opt = document.createElement("option");
+        opt.value = String(dev.id);
+        const prefix = dev.is_virtual_mic ? "★ [VOICE INPUT] " : dev.is_default ? "• " : "";
+        opt.textContent = `${prefix}${dev.name} (${dev.default_samplerate} Hz)`;
+        select.appendChild(opt);
+      });
+      if (status && status.device_id !== null && status.device_id !== undefined) {
+        select.value = String(status.device_id);
+      }
+    }
+
+    if (status) {
+      dom["vmic-enable-toggle"].checked = Boolean(status.enabled);
+      const badge = dom["vmic-status-badge"];
+      if (status.enabled) {
+        badge.className = "vmic-badge is-active";
+        badge.textContent = `${t("vmicActive")} · ${status.device_name || "Output"}`;
+      } else {
+        badge.className = "vmic-badge";
+        badge.textContent = t("vmicInactive");
+      }
+
+      const gainPct = Math.round((status.gain || 1.0) * 100);
+      dom["vmic-gain-slider"].value = gainPct;
+      dom["vmic-gain-val"].textContent = `${gainPct}%`;
+      dom["vmic-monitor-toggle"].checked =
+        typeof status.monitor_browser === "boolean"
+          ? status.monitor_browser
+          : state.vmicMonitorBrowser;
+      state.vmicMonitorBrowser = dom["vmic-monitor-toggle"].checked;
+
+      const guide = status.guide || {};
+      dom["vmic-create-linux-btn"].hidden = !guide.can_auto_create;
+      const steps = state.uiLang === "en" ? guide.steps_en || [] : guide.steps_tr || [];
+      const driverHtml = guide.driver_url
+        ? `<div><strong>${escapeHtml(guide.os || "")}:</strong> <a class="vmic-driver-link" href="${escapeHtml(guide.driver_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(guide.recommended_driver || "")}</a></div>`
+        : "";
+      dom["vmic-guide-body"].innerHTML =
+        driverHtml +
+        `<ol>${steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>`;
+    }
+  }
+
+  async function updateVirtualMicConfig(patch) {
+    try {
+      const resp = await fetch("/api/audio/route", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || `HTTP ${resp.status}`);
+      }
+      state.vmicStatus = data.status;
+      renderVirtualMicUI();
+    } catch (err) {
+      showToast(err.message, true);
+      await loadAudioDevices(false);
+    }
+  }
+
+  // =========================================================================
   // Initialization & Backend Discovery
   // =========================================================================
 
@@ -376,22 +513,25 @@
     syncControlsFromState();
 
     try {
-      const [presetsRes, voicesRes, healthRes] = await Promise.all([
+      const [presetsRes, voicesRes, healthRes, audioRes] = await Promise.all([
         fetch("/api/presets").then((r) => r.json()),
         fetch("/api/voices").then((r) => r.json()),
         fetch("/api/health").then((r) => r.json()),
+        fetch("/api/audio/devices").then((r) => r.json()),
       ]);
 
       state.fxPresets = presetsRes.fx_presets || [];
       state.sttLanguages = presetsRes.stt_languages || [];
       state.voices = voicesRes.voices || [];
+      state.audioDevices = audioRes.devices || [];
+      state.vmicStatus = audioRes.status || null;
 
       populateSttLanguages();
       renderFxGrid();
       renderVoiceList();
+      renderVirtualMicUI();
       updateActiveVoiceBanner();
 
-      // Disable Whisper option label hint if not installed
       if (healthRes && healthRes.stt && !healthRes.stt.whisper_available) {
         const opt = dom["stt-method-select"].querySelector('option[value="server-whisper"]');
         if (opt) opt.textContent += " (pip install faster-whisper)";
@@ -402,7 +542,6 @@
       showToast(`${t("offlineErr")}: ${err.message}`, true);
     }
 
-    // Check Web Speech API availability
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec && state.sttMethod === "browser") {
       state.sttMethod = "server-auto";
@@ -431,6 +570,7 @@
     dom["stt-method-select"].value = state.sttMethod;
     dom["auto-speak-toggle"].checked = state.autoSpeak;
     dom["continuous-toggle"].checked = state.continuous;
+    dom["vmic-monitor-toggle"].checked = state.vmicMonitorBrowser;
   }
 
   function populateSttLanguages() {
@@ -484,14 +624,17 @@
     const q = state.voiceQuery.trim().toLowerCase();
 
     const filtered = state.voices.filter((v) => {
-      if (state.localeFilter === "featured" && !v.featured) return false;
-      if (
-        state.localeFilter !== "featured" &&
-        state.localeFilter !== "all" &&
-        !String(v.locale || "").toLowerCase().startsWith(state.localeFilter)
-      ) {
-        return false;
+      if (state.localeFilter === "hd") {
+        if (v.quality_tier !== "hd" && !v.multilingual) return false;
+      } else if (state.localeFilter === "featured") {
+        if (!v.featured) return false;
+      } else if (state.localeFilter !== "all") {
+        const locales = String(v.locale || "").toLowerCase().split(",");
+        if (!locales.some((part) => part.trim().startsWith(state.localeFilter))) {
+          return false;
+        }
       }
+
       if (state.genderFilter !== "all" && v.gender !== state.genderFilter) return false;
       if (q) {
         const hay = `${v.name} ${v.language} ${v.id} ${v.locale} ${v.style_tag || ""}`.toLowerCase();
@@ -508,7 +651,6 @@
     }
 
     const fragment = document.createDocumentFragment();
-    // Limit DOM nodes to 120 for silky scrolling; search narrows further
     filtered.slice(0, 120).forEach((v) => {
       const row = document.createElement("div");
       row.className = "voice-row" + (v.id === state.selectedVoice ? " is-selected" : "");
@@ -516,9 +658,11 @@
       row.setAttribute("aria-selected", String(v.id === state.selectedVoice));
 
       const genderTag = v.gender === "Male" ? "M" : v.gender === "Female" ? "F" : "N";
+      const hdBadge =
+        v.quality_tier === "hd" ? `<span class="hd-tag">HD</span>` : "";
       row.innerHTML = `
         <div class="voice-row-main">
-          <div class="voice-row-name">${escapeHtml(v.name)}</div>
+          <div class="voice-row-name">${escapeHtml(v.name)} ${hdBadge}</div>
           <div class="voice-row-sub">${escapeHtml(v.language)} · ${genderTag} · ${escapeHtml(v.style_tag || v.engine)}</div>
         </div>
         <button class="preview-voice-btn" type="button">${escapeHtml(t("preview"))}</button>
@@ -540,8 +684,8 @@
         updateActiveVoiceBanner();
         const sampleText =
           v.sample_text ||
-          (String(v.locale).startsWith("tr")
-            ? "Merhaba, bu sesin önizlemesini dinliyorsunuz."
+          (String(v.locale).includes("tr")
+            ? "Merhaba, bu yüksek kaliteli sesin önizlemesini dinliyorsunuz."
             : "Hello, you are listening to a preview of this neural voice.");
         synthesizeAndPlay(sampleText, { isPreview: true });
       });
@@ -566,7 +710,7 @@
   }
 
   // =========================================================================
-  // Synthesis (WebSocket primary, REST fallback, Browser Speech fallback)
+  // Synthesis (WebSocket primary, REST fallback, Virtual Mic dual-bus)
   // =========================================================================
 
   async function synthesizeAndPlay(text, options = {}) {
@@ -581,6 +725,7 @@
     dom["speak-btn-label"].textContent = t("synthesizing");
     setSignalState(t("stateSynthesizing"), "is-live");
 
+    const vmicActive = Boolean(state.vmicStatus && state.vmicStatus.enabled);
     const params = {
       text: cleanText,
       voice: state.selectedVoice,
@@ -590,6 +735,7 @@
       engine: state.ttsEngine,
       fx_preset: state.selectedFx,
       fx_intensity: state.fxIntensity,
+      route_to_virtual_mic: vmicActive,
     };
 
     try {
@@ -614,9 +760,19 @@
       }
 
       updateTelemetry(telemetry);
-      await loadAndPlayBlob(blob, mediaType, cleanText, telemetry, !options.isPreview);
+      const shouldPlayLocally = !telemetry.virtual_mic_routed || state.vmicMonitorBrowser;
+      await loadAndPlayBlob(
+        blob,
+        mediaType,
+        cleanText,
+        telemetry,
+        !options.isPreview,
+        shouldPlayLocally
+      );
+      if (telemetry.virtual_mic_routed && !shouldPlayLocally) {
+        setSignalState(t("stateVirtualMic"), "is-playing");
+      }
     } catch (err) {
-      // Graceful browser speech synthesis fallback if offline & no local pyttsx3
       if ("speechSynthesis" in window && !options.noBrowserFallback) {
         showToast(`Sunucu TTS hatası (${err.message}); tarayıcı sesi kullanılıyor.`, true);
         const utter = new SpeechSynthesisUtterance(cleanText);
@@ -685,6 +841,7 @@
       dsp_ms: parseFloat(resp.headers.get("x-dsp-ms") || "0"),
       total_ms: parseFloat(resp.headers.get("x-total-ms") || "0"),
       cache_hit: resp.headers.get("x-cache-hit") === "1",
+      virtual_mic_routed: resp.headers.get("x-virtual-mic-routed") === "1",
     };
     return { blob, mediaType, telemetry };
   }
@@ -726,7 +883,14 @@
     }
   }
 
-  async function loadAndPlayBlob(blob, mediaType, text, telemetry, saveToHistory = true) {
+  async function loadAndPlayBlob(
+    blob,
+    mediaType,
+    text,
+    telemetry,
+    saveToHistory = true,
+    autoPlayLocally = true
+  ) {
     const objectUrl = URL.createObjectURL(blob);
     const ext = mediaType.includes("mpeg") ? "mp3" : "wav";
     const take = {
@@ -738,6 +902,7 @@
       fx: telemetry.fx_preset || state.selectedFx,
       totalMs: Math.round(telemetry.total_ms || 0),
       engine: telemetry.engine || telemetry.tts_engine || "edge",
+      routed: Boolean(telemetry.virtual_mic_routed),
     };
 
     state.currentTake = take;
@@ -750,27 +915,32 @@
       renderHistory();
     }
 
-    playTake(take);
+    playTake(take, autoPlayLocally);
   }
 
-  function playTake(take) {
+  function playTake(take, autoPlay = true) {
     ensurePlaybackAudioGraph();
     activeAnalyser = playbackAnalyser;
     audioEl.src = take.url;
     dom["play-pause-btn"].disabled = false;
     dom["audio-scrubber"].disabled = false;
     dom["download-btn"].disabled = false;
-    dom["current-take-meta"].textContent = `${take.voice} · ${take.fx} (${take.totalMs}ms)`;
+    const routedSuffix = take.routed ? " · Voice Input" : "";
+    dom["current-take-meta"].textContent =
+      `${take.voice} · ${take.fx} (${take.totalMs}ms${routedSuffix})`;
     state.currentTake = take;
 
-    audioEl.play().catch((err) => {
-      showToast(`Oynatma başlatılamadı: ${err.message}`, true);
-    });
+    if (autoPlay) {
+      audioEl.play().catch((err) => {
+        showToast(`Oynatma başlatılamadı: ${err.message}`, true);
+      });
+    }
   }
 
   function stopPlayback() {
     audioEl.pause();
     audioEl.currentTime = 0;
+    fetch("/api/audio/stop", { method: "POST" }).catch(() => {});
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -799,14 +969,14 @@
       li.innerHTML = `
         <div class="history-info">
           <div class="history-text">${escapeHtml(item.text)}</div>
-          <div class="history-meta">${escapeHtml(item.voice)} · ${escapeHtml(item.fx)} · ${item.totalMs}ms</div>
+          <div class="history-meta">${escapeHtml(item.voice)} · ${escapeHtml(item.fx)} · ${item.totalMs}ms${item.routed ? " · MIC" : ""}</div>
         </div>
         <div class="history-actions">
           <button class="mini-action-btn" data-act="play" type="button">▶</button>
           <button class="mini-action-btn" data-act="dl" type="button">↓</button>
         </div>
       `;
-      li.querySelector('[data-act="play"]').addEventListener("click", () => playTake(item));
+      li.querySelector('[data-act="play"]').addEventListener("click", () => playTake(item, true));
       li.querySelector('[data-act="dl"]').addEventListener("click", () => downloadTake(item));
       list.appendChild(li);
     });
@@ -957,7 +1127,7 @@
           recognition.start();
           return;
         } catch {
-          // fall through to stop
+          // fall through
         }
       }
       state.isListening = false;
@@ -982,7 +1152,8 @@
 
     recordedChunks = [];
     const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
-    const mimeType = mimeCandidates.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+    const mimeType =
+      mimeCandidates.find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
 
     mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     mediaRecorder.ondataavailable = (e) => {
@@ -1047,6 +1218,10 @@
     form.append("tts_engine", state.ttsEngine);
     form.append("fx_preset", state.selectedFx);
     form.append("fx_intensity", String(state.fxIntensity));
+    form.append(
+      "route_to_virtual_mic",
+      String(Boolean(state.vmicStatus && state.vmicStatus.enabled))
+    );
 
     try {
       const resp = await fetch("/api/voice-to-tts", { method: "POST", body: form });
@@ -1075,7 +1250,17 @@
 
       if (data.audio_b64 && state.autoSpeak) {
         const blob = base64ToBlob(data.audio_b64, data.media_type || "audio/wav");
-        await loadAndPlayBlob(blob, data.media_type || "audio/wav", data.text, data.telemetry || {}, true);
+        const routed = Boolean(data.telemetry && data.telemetry.virtual_mic_routed);
+        const playLocally = !routed || state.vmicMonitorBrowser;
+        await loadAndPlayBlob(
+          blob,
+          data.media_type || "audio/wav",
+          data.text,
+          data.telemetry || {},
+          true,
+          playLocally
+        );
+        if (routed && !playLocally) setSignalState(t("stateVirtualMic"), "is-playing");
       } else {
         setSignalState(t("stateReady"));
       }
@@ -1139,7 +1324,6 @@
 
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle centerline reference
       const midY = height * 0.56;
       ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
       ctx.lineWidth = Math.max(1, dpr);
@@ -1216,7 +1400,6 @@
   // =========================================================================
 
   function bindEvents() {
-    // Mode switcher
     [dom["tab-voice"], dom["tab-text"]].forEach((btn) => {
       btn.addEventListener("click", () => {
         state.mode = btn.dataset.mode;
@@ -1228,7 +1411,6 @@
       });
     });
 
-    // UI language switch
     dom["ui-lang-toggle"].addEventListener("click", () => {
       state.uiLang = state.uiLang === "tr" ? "en" : "tr";
       savePrefs();
@@ -1237,7 +1419,6 @@
       renderHistory();
     });
 
-    // Mic & capture controls
     dom["mic-toggle-btn"].addEventListener("click", toggleMicrophone);
 
     dom["stt-method-select"].addEventListener("change", (e) => {
@@ -1268,6 +1449,74 @@
       e.target.value = "";
     });
 
+    // Virtual Mic controls
+    dom["vmic-enable-toggle"].addEventListener("change", (e) => {
+      const devId = dom["vmic-device-select"].value;
+      updateVirtualMicConfig({
+        enabled: e.target.checked,
+        device_id: devId !== "" ? Number(devId) : undefined,
+      });
+    });
+
+    dom["vmic-device-select"].addEventListener("change", (e) => {
+      if (e.target.value !== "") {
+        updateVirtualMicConfig({ device_id: Number(e.target.value) });
+      }
+    });
+
+    dom["vmic-refresh-btn"].addEventListener("click", () => loadAudioDevices(true));
+
+    dom["vmic-gain-slider"].addEventListener("input", (e) => {
+      dom["vmic-gain-val"].textContent = `${e.target.value}%`;
+    });
+    dom["vmic-gain-slider"].addEventListener("change", (e) => {
+      updateVirtualMicConfig({ gain: Number(e.target.value) / 100 });
+    });
+
+    dom["vmic-monitor-toggle"].addEventListener("change", (e) => {
+      state.vmicMonitorBrowser = e.target.checked;
+      savePrefs();
+      updateVirtualMicConfig({ monitor_browser: e.target.checked });
+    });
+
+    dom["vmic-test-btn"].addEventListener("click", async () => {
+      const devId = dom["vmic-device-select"].value;
+      try {
+        const resp = await fetch("/api/audio/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ device_id: devId !== "" ? Number(devId) : null }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+        showToast(t("vmicTestSent"));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    dom["vmic-create-linux-btn"].addEventListener("click", async () => {
+      try {
+        const resp = await fetch("/api/audio/virtual-mic/create", { method: "POST" });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+        state.audioDevices = data.devices || [];
+        state.vmicStatus = data.status || null;
+        renderVirtualMicUI();
+        showToast(t("vmicCreated"));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Optional Pro HD Engine session keys
+    dom["save-openai-key-btn"].addEventListener("click", () =>
+      saveProviderKey("openai", dom["openai-key-input"])
+    );
+    dom["save-elevenlabs-key-btn"].addEventListener("click", () =>
+      saveProviderKey("elevenlabs", dom["elevenlabs-key-input"])
+    );
+
     // Sample phrase chips
     document.querySelectorAll(".chip-btn[data-sample]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1278,7 +1527,6 @@
       });
     });
 
-    // Textarea & actions
     dom["text-input"].addEventListener("input", updateCharCounter);
     dom["text-input"].addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -1301,7 +1549,6 @@
       synthesizeAndPlay(dom["text-input"].value);
     });
 
-    // Playback transport
     dom["play-pause-btn"].addEventListener("click", () => {
       if (!state.currentTake) return;
       if (audioEl.paused) {
@@ -1332,7 +1579,6 @@
       }
     });
 
-    // Audio element events
     audioEl.addEventListener("play", () => {
       updatePlayPauseIcon(true);
       setSignalState(t("statePlaying"), "is-playing");
@@ -1360,7 +1606,6 @@
       }
     });
 
-    // Sliders & Tuning
     dom["fx-intensity-slider"].addEventListener("input", (e) => {
       const pct = Number(e.target.value);
       state.fxIntensity = pct / 100;
@@ -1401,10 +1646,9 @@
       savePrefs();
     });
 
-    // Voice filters
     dom["voice-search-input"].addEventListener("input", (e) => {
       state.voiceQuery = e.target.value;
-      if (state.voiceQuery.trim() && state.localeFilter === "featured") {
+      if (state.voiceQuery.trim() && (state.localeFilter === "hd" || state.localeFilter === "featured")) {
         state.localeFilter = "all";
         updateLocalePills();
       }
@@ -1429,13 +1673,31 @@
       });
     });
 
-    // Escape key stops audio/recording
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         stopPlayback();
         if (state.isListening) stopListening();
       }
     });
+  }
+
+  async function saveProviderKey(provider, inputEl) {
+    try {
+      const resp = await fetch("/api/providers/key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider, api_key: inputEl.value.trim() }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+      inputEl.value = "";
+      const voicesResp = await fetch("/api/voices?refresh=true").then((r) => r.json());
+      state.voices = voicesResp.voices || [];
+      renderVoiceList();
+      showToast(t("providerUpdated"));
+    } catch (err) {
+      showToast(err.message, true);
+    }
   }
 
   function updateLocalePills() {
@@ -1447,10 +1709,6 @@
   function updateCharCounter() {
     dom["char-counter"].textContent = `${dom["text-input"].value.length} / 2000`;
   }
-
-  // =========================================================================
-  // Utilities
-  // =========================================================================
 
   function formatSigned(val, suffix) {
     return `${val >= 0 ? "+" : ""}${val}${suffix}`;
@@ -1480,7 +1738,6 @@
       .replaceAll('"', "&quot;");
   }
 
-  // Boot
   document.addEventListener("DOMContentLoaded", () => {
     cacheDom();
     bindEvents();

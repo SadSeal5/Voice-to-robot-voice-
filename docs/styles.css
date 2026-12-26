@@ -901,6 +901,17 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .preview-voice-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hd-tag { font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: rgba(226, 162, 59, 0.16); color: var(--amber); margin-left: 5px; }
+
+.vmic-badge { font-family: var(--font-mono); font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 4px; background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted); }
+.vmic-badge.is-active { background: rgba(56, 183, 128, 0.14); border-color: rgba(56, 183, 128, 0.4); color: var(--sage); }
+.vmic-device-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vmic-select { flex: 1; min-width: 210px; background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 8px 11px; font-size: 12.5px; color: var(--text-primary); outline: none; }
+.vmic-guide { margin-top: 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-input); padding: 8px 11px; }
+.vmic-guide summary { font-size: 12px; color: var(--text-secondary); cursor: pointer; font-weight: 500; }
+.vmic-guide-body { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+.vmic-guide-body ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.vmic-driver-link { color: var(--amber); text-decoration: underline; }
 
 /* Local Full Studio Quickstart Footer */
 .quickstart-bar {

@@ -16,6 +16,13 @@
       desc_en: "Clean voice without DSP coloration.",
     },
     {
+      id: "studio",
+      label_tr: "Stüdyo Yayın",
+      label_en: "Broadcast Mic",
+      desc_tr: "Podcast sıcaklığı ve yayın kompresörü.",
+      desc_en: "Warm broadcast EQ and smooth compression.",
+    },
+    {
       id: "robot",
       label_tr: "Klasik Robot",
       label_en: "Classic Robot",
@@ -115,6 +122,11 @@
       statePlaying: "OYNATILIYOR",
       emptyTextErr: "Seslendirmek için önce metin girin veya mikrofona konuşun.",
       sttUnsupported: "Bu tarayıcı Web Speech API STT desteklemiyor (Chrome/Edge önerilir). Robot DSP sekmesi tüm tarayıcılarda çalışır.",
+      vmicTitle: "SANAL MİKROFON · VOICE INPUT ÇIKIŞI",
+      sinkDefault: "VARSAYILAN",
+      scanDevices: "Cihazları Tara",
+      vmicTest: "Test Sinyali",
+      vmicGuideSummary: "Discord / OBS / Oyun için Voice Input Kurulum Rehberi",
     },
     en: {
       modeVoiceTts: "Voice to TTS",
@@ -171,6 +183,11 @@
       statePlaying: "PLAYING",
       emptyTextErr: "Enter text or speak into the microphone first.",
       sttUnsupported: "Web Speech STT is unavailable in this browser (try Chrome/Edge). Robot DSP works everywhere.",
+      vmicTitle: "VIRTUAL MICROPHONE · VOICE INPUT OUTPUT",
+      sinkDefault: "DEFAULT",
+      scanDevices: "Scan Devices",
+      vmicTest: "Test Chime",
+      vmicGuideSummary: "Setup Guide for Discord / OBS / Games Voice Input",
     },
   };
 
@@ -233,9 +250,14 @@
       "fx-intensity-val", "rate-slider", "rate-val", "pitch-slider", "pitch-val",
       "volume-slider", "volume-val", "reset-tuning-btn", "voice-count-badge",
       "voice-search-input", "locale-filter-pills", "voice-list", "copy-cmd-btn",
-      "toast-container",
+      "toast-container", "sink-badge", "scan-sinks-btn", "sink-select", "sink-test-btn",
     ];
     ids.forEach((id) => { dom[id] = document.getElementById(id); });
+  }
+
+  function isHighQualityBrowserVoice(v) {
+    const n = `${v.name} ${v.voiceURI}`.toLowerCase();
+    return !v.localService || n.includes("natural") || n.includes("neural") || n.includes("online") || n.includes("google");
   }
 
   function t(key) {
@@ -260,6 +282,7 @@
     document.documentElement.lang = state.uiLang;
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       if (el.id === "current-take-meta" && state.currentTake) return;
+      if (el.id === "sink-badge" && dom["sink-select"] && dom["sink-select"].value) return;
       const key = el.getAttribute("data-i18n");
       if (key) el.textContent = t(key);
     });
@@ -283,16 +306,20 @@
     }
     const raw = window.speechSynthesis.getVoices() || [];
     state.voices = raw.slice().sort((a, b) => {
+      const aHq = isHighQualityBrowserVoice(a) ? 0 : 1;
+      const bHq = isHighQualityBrowserVoice(b) ? 0 : 1;
       const aTr = a.lang.toLowerCase().startsWith("tr") ? 0 : 1;
       const bTr = b.lang.toLowerCase().startsWith("tr") ? 0 : 1;
       if (aTr !== bTr) return aTr - bTr;
+      if (aHq !== bHq) return aHq - bHq;
       return a.name.localeCompare(b.name);
     });
 
     if (!state.selectedVoiceURI && state.voices.length) {
       const preferred =
+        state.voices.find((v) => v.lang.toLowerCase().startsWith("tr") && isHighQualityBrowserVoice(v)) ||
         state.voices.find((v) => v.lang.toLowerCase().startsWith("tr")) ||
-        state.voices.find((v) => v.default) ||
+        state.voices.find((v) => isHighQualityBrowserVoice(v)) ||
         state.voices[0];
       state.selectedVoiceURI = preferred.voiceURI;
     }
@@ -305,7 +332,9 @@
     const container = dom["voice-list"];
     const q = state.voiceQuery.trim().toLowerCase();
     const filtered = state.voices.filter((v) => {
-      if (state.localeFilter !== "all" && !v.lang.toLowerCase().startsWith(state.localeFilter)) {
+      if (state.localeFilter === "hd") {
+        if (!isHighQualityBrowserVoice(v)) return false;
+      } else if (state.localeFilter !== "all" && !v.lang.toLowerCase().startsWith(state.localeFilter)) {
         return false;
       }
       if (q && !`${v.name} ${v.lang}`.toLowerCase().includes(q)) return false;
@@ -325,10 +354,11 @@
       row.className = "voice-row" + (v.voiceURI === state.selectedVoiceURI ? " is-selected" : "");
       row.setAttribute("role", "option");
       row.setAttribute("aria-selected", String(v.voiceURI === state.selectedVoiceURI));
+      const hdTag = isHighQualityBrowserVoice(v) ? `<span class="hd-tag">HD</span>` : "";
       row.innerHTML = `
         <div class="voice-row-main">
-          <div class="voice-row-name">${escapeHtml(v.name)}</div>
-          <div class="voice-row-sub">${escapeHtml(v.lang)} · ${v.localService ? "Offline" : "Online"}</div>
+          <div class="voice-row-name">${escapeHtml(v.name)}${hdTag}</div>
+          <div class="voice-row-sub">${escapeHtml(v.lang)} · ${v.localService ? "Offline" : "Online HD"}</div>
         </div>
         <button class="preview-voice-btn" type="button">${escapeHtml(t("preview"))}</button>
       `;
@@ -588,6 +618,8 @@
     let wet;
     if (fx === "none" || mix <= 0.01) {
       wet = mono;
+    } else if (fx === "studio") {
+      wet = fxStudioBroadcast(mono, sr);
     } else if (fx === "robot") {
       wet = fxClassicRobot(mono, sr);
     } else if (fx === "cyber") {
@@ -656,6 +688,20 @@
         out[i] += samples[i - shift] * gain;
       }
       gain *= feedback;
+    }
+    return out;
+  }
+
+  function fxStudioBroadcast(samples, sr) {
+    const out = new Float32Array(samples.length);
+    const rcHp = 1 / (2 * Math.PI * 80);
+    const dt = 1 / sr;
+    const alphaHp = rcHp / (rcHp + dt);
+    let prevIn = 0, hp = 0;
+    for (let i = 0; i < samples.length; i++) {
+      hp = alphaHp * (hp + samples[i] - prevIn);
+      prevIn = samples[i];
+      out[i] = Math.tanh(hp * 1.65) / Math.tanh(1.65);
     }
     return out;
   }
@@ -1148,6 +1194,11 @@
       });
     });
 
+    // Browser Audio Output / Virtual Microphone (setSinkId)
+    dom["scan-sinks-btn"].addEventListener("click", scanAudioOutputs);
+    dom["sink-select"].addEventListener("change", (e) => applySinkDevice(e.target.value));
+    dom["sink-test-btn"].addEventListener("click", playSinkTestChime);
+
     dom["copy-cmd-btn"].addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText("pip install -r requirements.txt && python TTS.py");
@@ -1156,6 +1207,83 @@
         showToast("pip install -r requirements.txt && python TTS.py");
       }
     });
+  }
+
+  async function scanAudioOutputs() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      showToast("Bu tarayıcı çıkış cihazı seçimi desteklemiyor (Chrome/Edge önerilir).", true);
+      return;
+    }
+    try {
+      // Request brief permission so device labels (VB-Cable / BlackHole) are revealed
+      const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+      tmp.getTracks().forEach((tr) => tr.stop());
+    } catch {
+      // Continue with available labels
+    }
+
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const outputs = devices.filter((d) => d.kind === "audiooutput");
+    const sel = dom["sink-select"];
+    sel.innerHTML = `<option value="">Varsayılan Hoparlör / Tarayıcı Çıkışı</option>`;
+
+    const isVirt = (lbl) => /cable|voicemeeter|blackhole|virtual|voxforge|loopback|soundflower/i.test(lbl);
+    outputs.sort((a, b) => (isVirt(a.label) ? 0 : 1) - (isVirt(b.label) ? 0 : 1));
+    outputs.forEach((d, idx) => {
+      const opt = document.createElement("option");
+      opt.value = d.deviceId;
+      const label = d.label || `Ses Çıkışı #${idx + 1}`;
+      opt.textContent = (isVirt(label) ? "★ [VOICE INPUT] " : "") + label;
+      sel.appendChild(opt);
+    });
+
+    const firstVirt = outputs.find((d) => isVirt(d.label));
+    if (firstVirt) {
+      sel.value = firstVirt.deviceId;
+      await applySinkDevice(firstVirt.deviceId);
+    }
+    showToast(`${outputs.length} ses çıkış cihazı listelendi.`);
+  }
+
+  async function applySinkDevice(sinkId) {
+    if (typeof audioEl.setSinkId !== "function") {
+      showToast("Tarayıcınız setSinkId desteklemiyor (Chrome/Edge veya yerel Python uygulaması kullanın).", true);
+      return;
+    }
+    try {
+      await audioEl.setSinkId(sinkId || "");
+      const badge = dom["sink-badge"];
+      if (sinkId) {
+        const label = dom["sink-select"].selectedOptions[0]?.textContent || "Voice Input";
+        badge.className = "vmic-badge is-active";
+        badge.textContent = label.replace("★ [VOICE INPUT] ", "");
+      } else {
+        badge.className = "vmic-badge";
+        badge.textContent = t("sinkDefault");
+      }
+    } catch (err) {
+      showToast(`Çıkış cihazı ayarlanamadı: ${err.message}`, true);
+    }
+  }
+
+  function playSinkTestChime() {
+    const sr = 48000;
+    const len = Math.floor(sr * 0.5);
+    const out = new Float32Array(len);
+    const half = Math.floor(len / 2);
+    for (let i = 0; i < half; i++) {
+      const tSec = i / sr;
+      out[i] = 0.42 * Math.sin(2 * Math.PI * 523.25 * tSec) * Math.exp(-tSec * 6.5);
+    }
+    for (let i = half; i < len; i++) {
+      const tSec = (i - half) / sr;
+      out[i] = 0.45 * Math.sin(2 * Math.PI * 659.25 * tSec) * Math.exp(-tSec * 5.5);
+    }
+    const blob = encodeMonoWav(out, sr);
+    ensurePlaybackGraph();
+    activeAnalyser = playbackAnalyser;
+    audioEl.src = URL.createObjectURL(blob);
+    audioEl.play().catch(() => {});
   }
 
   document.addEventListener("DOMContentLoaded", () => {

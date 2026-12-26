@@ -215,6 +215,55 @@
           </div>
         </div>
 
+        <!-- Virtual Microphone / Dedicated Voice Input Deck -->
+        <div class="deck vmic-deck" id="vmic-deck">
+          <div class="deck-header">
+            <div class="deck-title-group">
+              <span class="deck-label" data-i18n="vmicTitle">SANAL MİKROFON · VOICE INPUT ÇIKIŞI</span>
+              <span class="vmic-badge" id="vmic-status-badge" data-i18n="vmicInactive">KAPALI</span>
+            </div>
+            <label class="switch-row">
+              <input type="checkbox" id="vmic-enable-toggle" />
+              <span class="switch-track"></span>
+              <span data-i18n="vmicEnableLabel">Bilgisayara Voice Input Gönder</span>
+            </label>
+          </div>
+
+          <div class="vmic-controls">
+            <div class="vmic-device-row">
+              <select id="vmic-device-select" class="vmic-select" aria-label="Sanal Mikrofon Çıkış Cihazı">
+                <option value="">Ses cihazları yükleniyor...</option>
+              </select>
+              <button id="vmic-refresh-btn" class="ghost-btn mono-btn" type="button" title="Ses cihazlarını yenile">↻</button>
+              <button id="vmic-test-btn" class="ghost-btn" type="button" data-i18n="vmicTest">Test Sinyali</button>
+              <button id="vmic-create-linux-btn" class="ghost-btn" type="button" hidden data-i18n="vmicCreateLinux">
+                + Sanal Mikrofon Oluştur
+              </button>
+            </div>
+
+            <div class="vmic-sub-row">
+              <div class="slider-control vmic-gain-wrap">
+                <div class="slider-label-row">
+                  <label for="vmic-gain-slider" data-i18n="vmicGain">Voice Input Kazancı</label>
+                  <span class="mono-val" id="vmic-gain-val">100%</span>
+                </div>
+                <input id="vmic-gain-slider" type="range" min="10" max="150" value="100" />
+              </div>
+
+              <label class="switch-row">
+                <input type="checkbox" id="vmic-monitor-toggle" checked />
+                <span class="switch-track"></span>
+                <span data-i18n="vmicMonitor">Kulaklıktan da Dinle</span>
+              </label>
+            </div>
+
+            <details class="vmic-guide" id="vmic-guide-details">
+              <summary data-i18n="vmicGuideSummary">Discord / OBS / Oyun için Voice Input Kurulum Rehberi</summary>
+              <div class="vmic-guide-body" id="vmic-guide-body"></div>
+            </details>
+          </div>
+        </div>
+
         <!-- Playback Transport & History -->
         <div class="deck transport-deck">
           <div class="transport-bar">
@@ -335,12 +384,13 @@
               aria-label="Ses ara"
             />
             <div class="filter-pills" id="locale-filter-pills">
-              <button class="pill-btn is-active" type="button" data-locale="featured" data-i18n="filterFeatured">Öne Çıkanlar</button>
+              <button class="pill-btn is-active" type="button" data-locale="hd" data-i18n="filterHd">HD · Çok Dilli</button>
+              <button class="pill-btn" type="button" data-locale="featured" data-i18n="filterFeatured">Stüdyo (30+)</button>
               <button class="pill-btn" type="button" data-locale="tr">Türkçe</button>
               <button class="pill-btn" type="button" data-locale="en">English</button>
               <button class="pill-btn" type="button" data-locale="de">Deutsch</button>
               <button class="pill-btn" type="button" data-locale="ja">日本語</button>
-              <button class="pill-btn" type="button" data-locale="all" data-i18n="filterAll">Tümü</button>
+              <button class="pill-btn" type="button" data-locale="all" data-i18n="filterAll">Tümü (300+)</button>
             </div>
             <div class="gender-filter-row">
               <button class="mini-pill is-active" type="button" data-gender="all" data-i18n="genderAll">Tümü</button>
@@ -352,6 +402,21 @@
           <div id="voice-list" class="voice-list" role="listbox" aria-label="TTS Ses Listesi">
             <div class="voice-loading" data-i18n="loadingVoices">Ses kataloğu yükleniyor...</div>
           </div>
+
+          <details class="pro-providers-box">
+            <summary data-i18n="proProvidersTitle">Opsiyonel Pro HD Motorlar (OpenAI HD / ElevenLabs)</summary>
+            <div class="pro-providers-body">
+              <div class="provider-row">
+                <input id="openai-key-input" type="password" class="search-input" placeholder="OpenAI API Key (sk-...)" autocomplete="off" />
+                <button id="save-openai-key-btn" class="ghost-btn mono-btn" type="button" data-i18n="connect">Bağla</button>
+              </div>
+              <div class="provider-row">
+                <input id="elevenlabs-key-input" type="password" class="search-input" placeholder="ElevenLabs API Key" autocomplete="off" />
+                <button id="save-elevenlabs-key-btn" class="ghost-btn mono-btn" type="button" data-i18n="connect">Bağla</button>
+              </div>
+              <p class="provider-note" data-i18n="proProvidersNote">Anahtarlar yalnızca bu oturumda RAM'de tutulur, diske yazılmaz.</p>
+            </div>
+          </details>
         </div>
       </aside>
     </main>

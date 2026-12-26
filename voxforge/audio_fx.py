@@ -147,7 +147,9 @@ def apply_fx(
     if samples.size == 0:
         return audio_bytes, media_type, 0.0
 
-    if preset_id == "robot":
+    if preset_id == "studio":
+        wet = _fx_studio_broadcast(samples, sr)
+    elif preset_id == "robot":
         wet = _fx_classic_robot(samples, sr)
     elif preset_id == "cyber":
         wet = _fx_cyber_droid(samples, sr)
@@ -288,6 +290,27 @@ def _pitch_shift_preserve_duration(
     return np.interp(idx, np.arange(stretched.size, dtype=np.float32), stretched).astype(
         np.float32
     )
+
+
+def _fx_studio_broadcast(samples: np.ndarray, sr: int) -> np.ndarray:
+    """Broadcast podcast mic shaping: clean 75Hz HPF, warm low-shelf, 3.2kHz vocal clarity, soft compression."""
+    n = samples.size
+    if n < 16:
+        return samples
+    freqs = np.fft.rfftfreq(n, d=1.0 / sr)
+    spec = np.fft.rfft(samples)
+
+    # Rumble high-pass (75 Hz) + warm chest boost (150 Hz) + clarity presence (3.2 kHz)
+    hpf = 1.0 / (1.0 + (75.0 / np.maximum(freqs, 1.0)) ** 4)
+    warmth = 1.0 + 0.24 * np.exp(-0.5 * ((freqs - 150.0) / 85.0) ** 2)
+    presence = 1.0 + 0.22 * np.exp(-0.5 * ((freqs - 3200.0) / 1100.0) ** 2)
+    eq_mask = hpf * warmth * presence
+    eq_mask[0] = 0.0
+    shaped = np.fft.irfft(spec * eq_mask, n=n).astype(np.float32)
+
+    # Smooth broadcast dynamics compression
+    compressed = np.tanh(shaped * 1.65) / np.tanh(1.65)
+    return compressed.astype(np.float32)
 
 
 def _fx_classic_robot(samples: np.ndarray, sr: int) -> np.ndarray:

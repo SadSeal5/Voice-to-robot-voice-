@@ -2,27 +2,23 @@
 
 **Canlı Demo (GitHub Pages):** https://sadseal5.github.io/Voice-to-robot-voice-/
 
-Modern, düşük gecikmeli **Sesten TTS'e (Voice-to-TTS)** ve **Robot / Nöral Ses Stüdyosu**.  
-Eski tek döngülü `pyttsx3 + speech_recognition` betiğinin tamamen yenilenmiş, asenkron, çok motorlu ve modern arayüzlü sürümüdür.
+Modern, düşük gecikmeli **Sesten TTS'e (Voice-to-TTS)**, **HD Çok Dilli Nöral Sesler**, **Robot DSP Efektleri** ve **Bilgisayara Özel Sanal Mikrofon (Voice Input) Çıkışı** sunan yeni nesil ses stüdyosu.
 
 ## Neler Yenilendi?
 
-- **Modern Web Stüdyosu (FastAPI + WebSocket + Web Audio API)**:
-  - Tarayıcıda otomatik açılan şık pro-audio stüdyo arayüzü (TR / EN dil desteği).
-  - 60 FPS canlı ses dalgası göstergesi (`AnalyserNode`) ve anlık gecikme telemetrisi (`STT · TTS · DSP · Toplam ms`).
-  - Hem **Sesten TTS'e (Canlı Mikrofon)** hem **Metinden Sese (Stüdyo)** hem de **Ses Dosyası Yükleyip Çevirme** desteği.
-  - Son 15 kaydı saklayan geçmiş listesi ve tek tıkla `.wav` / `.mp3` indirme.
-- **300+ Farklı TTS Sesi (Hibrit Motor)**:
-  - **Microsoft Edge Neural TTS (`edge-tts`)**: Türkçe (`AhmetNeural`, `EmelNeural`), İngilizce (`ChristopherNeural`, `AriaNeural`, `GuyNeural`, `RyanNeural`, ...), Almanca, Japonca, Fransızca, İspanyolca dahil 300+ gerçekçi nöral ses (API anahtarı gerektirmez).
-  - **Hız (`-50%..+100%`), Perde (`-50Hz..+50Hz`) ve Ses Düzeyi** kontrolleri + tek tıkla ses önizleme.
-  - **Çevrimdışı Yedek (`pyttsx3`)**: Tek iş parçacığında kalıcı (persistent) çalışan motor — eski sürümdeki her cümlede yeniden `init()` yapma yavaşlığı ve donma sorunları giderildi.
-- **7 Gerçek Zamanlı Robot & Ses Efekti (NumPy + PyAV DSP)**:
-  - `Doğal`, `Klasik Robot`, `Siber Android`, `Telsiz`, `Derin Titan`, `Hiper Bot`, `Uzay Yankısı` + ayarlanabilir **Efekt Yoğunluğu (0–100%)**.
-- **Daha Yüksek Hız ve Tutarlılık**:
-  - **LRU Ses Önbelleği**: Tekrarlanan cümle ve önizlemeler `< 2 ms` içinde döner.
-  - **Kalıcı WebSocket Hattı (`/ws/live`)**: Canlı konuşmada HTTP el sıkışma gecikmesini ortadan kaldırır.
-  - **Çoklu STT**: Tarayıcı canlı Web Speech API akışı + Sunucu `MediaRecorder` (sessizlik filtresi / RMS gate + Google STT + opsiyonel yerel `faster-whisper`).
-  - **Yenilenmiş `--cli` Modu**: Ortam gürültüsünü her cümlede değil yalnızca başlangıçta bir kez kalibre eder.
+- **Yüksek Kaliteli HD & Çok Dilli Sesler (300+ Ses)**:
+  - **6 Ultra-HD Çok Dilli Nöral Ses (Ücretsiz, API anahtarsız)**: `Andrew HD`, `Ava HD`, `Brian HD`, `Emma HD`, `William HD`, `Hyunsu HD` — hem **Türkçe** hem **İngilizce** dahil 40+ dilde stüdyo gerçekliğinde konuşur.
+  - **30+ Öne Çıkan Stüdyo Sesi**: Türkçe (`AhmetNeural`, `EmelNeural`), İngilizce (US/UK), Almanca, Fransızca, İtalyanca, İspanyolca, Japonca, Korece, Rusça, Portekizce, Çince dahil 300+ nöral ses.
+  - **Opsiyonel Pro HD Motorlar**: `OPENAI_API_KEY` (OpenAI `gpt-4o-mini-tts` HD sesler: Onyx, Nova, Alloy, Ash, Coral, Echo, Sage, Shimmer) veya `ELEVENLABS_API_KEY` (ElevenLabs Multilingual v2) girilerek anında açılır.
+  - **Çevrimdışı Yedek (`pyttsx3`)**: Tek iş parçacığında kalıcı (persistent) çalışan yedek motor.
+- **Bilgisayara Özel Voice Input (Sanal Mikrofon Çıkışı)**:
+  - Üretilen tüm TTS ve robot seslerini doğrudan bilgisayarınızdaki **Sanal Mikrofon** girişine yönlendirerek **Discord, OBS, Zoom, Teams veya oyun içi sesli sohbetlerde** kendi mikrofonunuz gibi kullanabilirsiniz!
+  - Otomatik sanal mikrofon algılama (`VB-Audio Virtual Cable`, `VoiceMeeter`, `BlackHole 2ch`, `PipeWire/PulseAudio`), örnek hızı (48 kHz) otomatik eşleştirme, bağımsız kazanç (Gain), **Kulaklıktan da Dinle (Monitor)** anahtarı ve **Test Sinyali**.
+  - **Linux (PipeWire / PulseAudio)** üzerinde tek tıkla gerçek OS mikrofonu (`VoxForge_Virtual_Mic`) otomatik oluşturma!
+- **8 Gerçek Zamanlı DSP Ses Efekti (NumPy + PyAV)**:
+  - `Doğal`, `Stüdyo Yayın (Broadcast Mic)`, `Klasik Robot`, `Siber Android`, `Telsiz`, `Derin Titan`, `Hiper Bot`, `Uzay Yankısı` + ayarlanabilir **Efekt Yoğunluğu (0–100%)**.
+- **Hız ve Tutarlılık**:
+  - **LRU Ses Önbelleği** (`< 2 ms` önbellek dönüşü), **kalıcı WebSocket (`/ws/live`)** hattı, **RMS sessizlik kapısı**, çoklu STT (Tarayıcı Web Speech API + Google STT + opsiyonel yerel `faster-whisper`).
 
 ---
 
@@ -34,17 +30,32 @@ Python 3.10+ gereklidir.
 pip install -r requirements.txt
 ```
 
-*(Opsiyonel)* Tamamen çevrimdışı, yüksek doğruluklu yerel Whisper STT için:
+*(Linux kullanıcıları için PortAudio kütüphanesi)*:
+```bash
+sudo apt install libportaudio2
+```
 
+*(Opsiyonel)* Tamamen çevrimdışı yerel Whisper STT için:
 ```bash
 pip install faster-whisper
 ```
 
-*(Opsiyonel)* `--cli` terminal mikrofon modu için:
+---
 
-```bash
-pip install PyAudio sounddevice
-```
+## Bilgisayara Özel Voice Input (Sanal Mikrofon) Kurulumu
+
+Discord, OBS veya oyunlarda VoxForge sesini **mikrofon girişi (Voice Input)** olarak göndermek için:
+
+- **Windows**:
+  1. Ücretsiz [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) sürücüsünü kurun.
+  2. VoxForge Stüdyo'daki **SANAL MİKROFON · VOICE INPUT ÇIKIŞI** panelinde `CABLE Input (VB-Audio Virtual Cable)` seçip anahtarı aktif edin.
+  3. Discord / OBS / oyun ses ayarlarında **Giriş Cihazı (Microphone)** olarak `CABLE Output (VB-Audio Virtual Cable)` seçin.
+- **macOS**:
+  1. `brew install blackhole-2ch` ile BlackHole kurun.
+  2. VoxForge'da çıkış olarak ve Discord/OBS'de mikrofon olarak `BlackHole 2ch` seçin.
+- **Linux (PipeWire / PulseAudio)**:
+  1. Stüdyo arayüzünde **`+ Sanal Mikrofon Oluştur`** butonuna tıklayın (`VoxForge_Virtual_Mic` otomatik oluşur).
+  2. Uygulamalarınızda mikrofon girişi olarak `VoxForge_Virtual_Mic` seçin.
 
 ---
 
@@ -56,43 +67,21 @@ pip install PyAudio sounddevice
 python TTS.py
 ```
 
-Sunucu `http://127.0.0.1:8000` adresinde başlar ve tarayıcınızı otomatik açar.  
-Tarayıcı açmadan çalıştırmak veya farklı port kullanmak için:
+Sunucu `http://127.0.0.1:8000` adresinde başlar ve tarayıcınızı otomatik açar.
+
+### 2. Terminal Mikrofon + Sanal Mikrofon Modu (`--cli`)
 
 ```bash
-python TTS.py --port 8080 --no-browser
+python TTS.py --list-devices
+python TTS.py --cli --voice en-US-AndrewMultilingualNeural --fx studio --output-device "CABLE Input"
 ```
 
-### 2. Geliştirilmiş Terminal Mikrofon Modu (`--cli`)
-
-```bash
-python TTS.py --cli --voice tr-TR-AhmetNeural --fx robot --lang tr-TR
-```
-
-Mevcut tüm sesleri listelemek için:
-
+Mevcut tüm HD ve nöral sesleri listelemek için:
 ```bash
 python TTS.py --list-voices
 ```
 
 ---
-
-## Proje Mimarisi
-
-```text
-├── TTS.py                  # Ana giriş noktası (Web Stüdyosu veya --cli)
-├── voxforge/
-│   ├── server.py           # FastAPI REST + WebSocket (/ws/live) sunucusu
-│   ├── tts_engine.py       # Hibrit TTS (Edge Neural + kalıcı pyttsx3 + önbellek)
-│   ├── audio_fx.py         # NumPy + PyAV 7 ön ayarlı Robot/Ses DSP motoru
-│   ├── stt_engine.py       # Çoklu STT (PyAV normalizasyon, RMS gate, Whisper, Google)
-│   ├── cache.py            # Bellek sınırlı thread-safe LRU ses önbelleği
-│   ├── config.py           # Öne çıkan sesler, DSP ön ayarları ve dil listesi
-│   ├── cli.py              # Sunucu ve yükseltilmiş terminal modu başlatıcı
-│   └── static/             # Modern Web Stüdyosu (index.html, styles.css, app.js)
-└── tests/
-    └── test_voxforge.py    # Birim ve API entegrasyon testleri
-```
 
 ## Testleri Çalıştırma
 

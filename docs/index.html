@@ -216,6 +216,35 @@
           </div>
         </div>
 
+        <!-- Browser Voice Input / Virtual Microphone Output Routing -->
+        <div class="deck" id="sink-deck">
+          <div class="deck-header">
+            <div class="deck-title-group">
+              <span class="deck-label" data-i18n="vmicTitle">SANAL MİKROFON · VOICE INPUT ÇIKIŞI</span>
+              <span class="vmic-badge" id="sink-badge" data-i18n="sinkDefault">VARSAYILAN</span>
+            </div>
+            <button id="scan-sinks-btn" class="ghost-btn mono-btn" type="button" data-i18n="scanDevices">
+              Cihazları Tara
+            </button>
+          </div>
+          <div class="vmic-device-row">
+            <select id="sink-select" class="vmic-select" aria-label="Ses Çıkış Cihazı (Sanal Mikrofon)">
+              <option value="">Varsayılan Hoparlör / Tarayıcı Çıkışı</option>
+            </select>
+            <button id="sink-test-btn" class="ghost-btn" type="button" data-i18n="vmicTest">Test Sinyali</button>
+          </div>
+          <details class="vmic-guide">
+            <summary data-i18n="vmicGuideSummary">Discord / OBS / Oyun için Voice Input Kurulum Rehberi</summary>
+            <div class="vmic-guide-body">
+              <ol>
+                <li><strong>Windows:</strong> <a class="vmic-driver-link" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener noreferrer">VB-Audio Virtual Cable</a> kurun → burada <code>CABLE Input</code>, Discord/oyunda mikrofon olarak <code>CABLE Output</code> seçin.</li>
+                <li><strong>macOS:</strong> <code>brew install blackhole-2ch</code> → hem çıkışta hem Discord mikrofonunda <code>BlackHole 2ch</code> seçin.</li>
+                <li><strong>Tam 300+ HD Nöral Ses + Sanal Mikrofon:</strong> Yerel Python stüdyosunda (<code>python TTS.py</code>) tüm HD TTS sesleri doğrudan sanal mikrofona yönlendirilir.</li>
+              </ol>
+            </div>
+          </details>
+        </div>
+
         <!-- Transport & DSP Takes History -->
         <div class="deck" id="transport-deck">
           <div class="transport-bar">
@@ -323,6 +352,7 @@
             />
             <div class="filter-pills" id="locale-filter-pills">
               <button class="pill-btn is-active" type="button" data-locale="all" data-i18n="filterAll">Tümü</button>
+              <button class="pill-btn" type="button" data-locale="hd">HD · Online</button>
               <button class="pill-btn" type="button" data-locale="tr">Türkçe</button>
               <button class="pill-btn" type="button" data-locale="en">English</button>
               <button class="pill-btn" type="button" data-locale="de">Deutsch</button>

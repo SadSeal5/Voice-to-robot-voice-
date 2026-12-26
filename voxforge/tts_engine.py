@@ -1,4 +1,4 @@
-"""Hybrid low-latency TTS engine: Edge Neural TTS + persistent offline pyttsx3 + DSP + LRU cache."""
+"""Hybrid low-latency TTS engine: Edge Neural HD/Multilingual + OpenAI HD + ElevenLabs + offline pyttsx3 + DSP + LRU cache."""
 
 from __future__ import annotations
 
@@ -13,10 +13,16 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 import edge_tts
+import httpx
 
 from voxforge.audio_fx import apply_fx
 from voxforge.cache import AudioLRUCache, CachedAudio
-from voxforge.config import DEFAULT_VOICE, FEATURED_VOICES, MAX_TEXT_LENGTH
+from voxforge.config import (
+    DEFAULT_VOICE,
+    FEATURED_VOICES,
+    MAX_TEXT_LENGTH,
+    OPENAI_HD_VOICES,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +92,10 @@ class _PersistentPyttsx3Worker:
                         "gender": "Neutral",
                         "engine": "pyttsx3",
                         "style_tag": "Çevrimdışı",
+                        "sample_text": "",
                         "featured": False,
+                        "quality_tier": "standard",
+                        "multilingual": False,
                     }
                 )
             self._voices_cache = parsed
@@ -168,7 +177,7 @@ class _PersistentPyttsx3Worker:
 
 
 class TTSEngineManager:
-    """Orchestrates Edge Neural TTS, persistent pyttsx3 fallback, DSP FX, and LRU caching."""
+    """Orchestrates Edge Neural HD/Multilingual, optional OpenAI HD & ElevenLabs, pyttsx3 fallback, DSP FX, and LRU cache."""
 
     def __init__(self, cache: Optional[AudioLRUCache] = None) -> None:
         self.cache = cache or AudioLRUCache()
@@ -177,6 +186,31 @@ class TTSEngineManager:
         self._voices_fetched_at: float = 0.0
         self._voices_lock = asyncio.Lock()
         self._edge_online: Optional[bool] = None
+        self._runtime_keys: Dict[str, str] = {}
+
+    def _get_api_key(self, provider: str) -> str:
+        env_map = {
+            "openai": "OPENAI_API_KEY",
+            "elevenlabs": "ELEVENLABS_API_KEY",
+        }
+        return (
+            self._runtime_keys.get(provider)
+            or os.environ.get(env_map.get(provider, ""), "")
+            or ""
+        ).strip()
+
+    def set_provider_key(self, provider: str, api_key: str) -> None:
+        """Store an optional in-memory provider API key for this server session (never persisted to disk)."""
+        prov = provider.strip().lower()
+        if prov not in ("openai", "elevenlabs"):
+            raise ValueError("Unsupported provider. Expected 'openai' or 'elevenlabs'.")
+        cleaned = (api_key or "").strip()
+        if cleaned:
+            self._runtime_keys[prov] = cleaned
+        else:
+            self._runtime_keys.pop(prov, None)
+        # Invalidate voice catalog so newly unlocked voices appear immediately
+        self._voices_cache = None
 
     async def synthesize(
         self,
@@ -204,6 +238,10 @@ class TTSEngineManager:
 
         if voice.startswith("local::"):
             engine_pref = "pyttsx3"
+        elif voice.startswith("openai::"):
+            engine_pref = "openai"
+        elif voice.startswith("elevenlabs::"):
+            engine_pref = "elevenlabs"
 
         total_start = time.perf_counter()
         cache_key = self.cache.build_key(
@@ -243,6 +281,14 @@ class TTSEngineManager:
             )
             raw_media_type = "audio/wav"
             engine_used = "pyttsx3"
+        elif engine_pref == "openai":
+            raw_audio = await self._synthesize_openai(cleaned_text, voice, rate)
+            raw_media_type = "audio/mpeg"
+            engine_used = "openai-hd"
+        elif engine_pref == "elevenlabs":
+            raw_audio = await self._synthesize_elevenlabs(cleaned_text, voice)
+            raw_media_type = "audio/mpeg"
+            engine_used = "elevenlabs"
         else:
             try:
                 raw_audio = await self._synthesize_edge_with_retry(
@@ -336,8 +382,111 @@ class TTSEngineManager:
 
         raise RuntimeError(str(last_exc) if last_exc else "Edge TTS synthesis error")
 
+    async def _synthesize_openai(self, text: str, voice: str, rate: int) -> bytes:
+        api_key = self._get_api_key("openai")
+        if not api_key:
+            raise RuntimeError(
+                "OpenAI HD TTS için OPENAI_API_KEY gerekli. Ortam değişkeni olarak tanımlayın veya Stüdyo ayarlarından girin."
+            )
+        voice_name = voice.split("openai::", 1)[1] if voice.startswith("openai::") else "onyx"
+        speed = max(0.5, min(2.0, round(1.0 + rate / 100.0, 2)))
+        model = os.environ.get("VOXFORGE_OPENAI_TTS_MODEL", "gpt-4o-mini-tts")
+
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                "https://api.openai.com/v1/audio/speech",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "voice": voice_name,
+                    "input": text,
+                    "speed": speed,
+                    "response_format": "mp3",
+                },
+            )
+            if resp.status_code != 200:
+                raise RuntimeError(f"OpenAI TTS HTTP {resp.status_code}: {resp.text[:240]}")
+            return resp.content
+
+    async def _synthesize_elevenlabs(self, text: str, voice: str) -> bytes:
+        api_key = self._get_api_key("elevenlabs")
+        if not api_key:
+            raise RuntimeError(
+                "ElevenLabs TTS için ELEVENLABS_API_KEY gerekli. Ortam değişkeni olarak tanımlayın veya Stüdyo ayarlarından girin."
+            )
+        voice_id = (
+            voice.split("elevenlabs::", 1)[1]
+            if voice.startswith("elevenlabs::")
+            else voice
+        )
+        model_id = os.environ.get("VOXFORGE_ELEVENLABS_MODEL", "eleven_multilingual_v2")
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+                headers={
+                    "xi-api-key": api_key,
+                    "Accept": "audio/mpeg",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "text": text,
+                    "model_id": model_id,
+                    "voice_settings": {
+                        "stability": 0.45,
+                        "similarity_boost": 0.8,
+                    },
+                },
+            )
+            if resp.status_code != 200:
+                raise RuntimeError(f"ElevenLabs HTTP {resp.status_code}: {resp.text[:240]}")
+            return resp.content
+
+    async def _list_elevenlabs_voices(self) -> List[Dict[str, Any]]:
+        api_key = self._get_api_key("elevenlabs")
+        if not api_key:
+            return []
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.get(
+                    "https://api.elevenlabs.io/v1/voices",
+                    headers={"xi-api-key": api_key},
+                )
+                if resp.status_code != 200:
+                    return []
+                payload = resp.json()
+                out = []
+                for v in payload.get("voices", []):
+                    vid = v.get("voice_id")
+                    name = v.get("name", vid)
+                    labels = v.get("labels") or {}
+                    gender_raw = str(labels.get("gender", "Neutral")).capitalize()
+                    gender = gender_raw if gender_raw in ("Male", "Female") else "Neutral"
+                    accent = labels.get("accent") or labels.get("description") or "Ultra HD"
+                    out.append(
+                        {
+                            "id": f"elevenlabs::{vid}",
+                            "name": f"{name} (ElevenLabs HD)",
+                            "locale": "tr-TR,en-US",
+                            "language": "Çok Dilli · ElevenLabs",
+                            "gender": gender,
+                            "engine": "elevenlabs",
+                            "style_tag": f"HD · {accent}",
+                            "sample_text": "Merhaba! ElevenLabs ultra gerçekçi ses motoru aktif.",
+                            "featured": True,
+                            "quality_tier": "hd",
+                            "multilingual": True,
+                        }
+                    )
+                return out
+        except Exception as exc:
+            logger.info("Could not fetch ElevenLabs voices: %s", exc)
+            return []
+
     async def list_voices(self, force_refresh: bool = False) -> List[Dict[str, Any]]:
-        """Return featured + full Edge Neural voice catalog + local offline voices (cached 1 hour)."""
+        """Return HD Multilingual + featured Edge + optional OpenAI/ElevenLabs + full Edge catalog + offline voices."""
         now = time.monotonic()
         if (
             not force_refresh
@@ -355,11 +504,10 @@ class TTSEngineManager:
             ):
                 return self._voices_cache
 
-            featured_map = {v.id: v for v in FEATURED_VOICES}
             result: List[Dict[str, Any]] = []
             seen_ids = set()
 
-            # Always include featured voices first in curated order
+            # 1. Featured Ultra-HD Multilingual & Studio Edge voices first
             for v in FEATURED_VOICES:
                 seen_ids.add(v.id)
                 result.append(
@@ -373,10 +521,40 @@ class TTSEngineManager:
                         "style_tag": v.style_tag,
                         "sample_text": v.sample_text,
                         "featured": True,
+                        "quality_tier": v.quality_tier,
+                        "multilingual": v.multilingual,
                     }
                 )
 
-            # Merge live Edge Neural TTS catalog
+            # 2. Optional OpenAI HD Voices (included when OPENAI_API_KEY is configured)
+            if self._get_api_key("openai"):
+                for ov in OPENAI_HD_VOICES:
+                    if ov.id not in seen_ids:
+                        seen_ids.add(ov.id)
+                        result.append(
+                            {
+                                "id": ov.id,
+                                "name": ov.name,
+                                "locale": ov.locale,
+                                "language": ov.language,
+                                "gender": ov.gender,
+                                "engine": ov.engine,
+                                "style_tag": ov.style_tag,
+                                "sample_text": ov.sample_text,
+                                "featured": True,
+                                "quality_tier": "hd",
+                                "multilingual": True,
+                            }
+                        )
+
+            # 3. Optional ElevenLabs Ultra-HD voices (included when ELEVENLABS_API_KEY is configured)
+            eleven_voices = await self._list_elevenlabs_voices()
+            for ev in eleven_voices:
+                if ev["id"] not in seen_ids:
+                    seen_ids.add(ev["id"])
+                    result.append(ev)
+
+            # 4. Full live Edge Neural catalog (300+ voices)
             try:
                 edge_voices = await asyncio.wait_for(edge_tts.list_voices(), timeout=6.0)
                 self._edge_online = True
@@ -388,29 +566,38 @@ class TTSEngineManager:
                     locale = ev.get("Locale", "")
                     gender = ev.get("Gender", "Neutral")
                     friendly = ev.get("FriendlyName", short_name)
-                    # Extract short clean display name (e.g. "Microsoft Emel Online (Natural) - Turkish" -> "Emel")
-                    short_label = short_name.split("-")[-1].replace("Neural", "")
+                    is_multi = "Multilingual" in short_name
+                    voice_tag = ev.get("VoiceTag") or {}
+                    personalities = voice_tag.get("VoicePersonalities") or []
+                    tag_str = " · ".join(personalities[:2]) if personalities else "Neural"
+                    if is_multi:
+                        tag_str = f"HD · {tag_str}"
+                    short_label = (
+                        short_name.split("-")[-1]
+                        .replace("MultilingualNeural", " HD")
+                        .replace("Neural", "")
+                    )
                     lang_label = _friendly_language_name(locale, friendly)
                     result.append(
                         {
                             "id": short_name,
                             "name": f"{short_label} ({locale})",
-                            "locale": locale,
-                            "language": lang_label,
+                            "locale": f"tr-TR,{locale}" if is_multi else locale,
+                            "language": f"Çok Dilli · {lang_label}" if is_multi else lang_label,
                             "gender": gender,
                             "engine": "edge",
-                            "style_tag": "Neural",
-                            "sample_text": featured_map[short_name].sample_text
-                            if short_name in featured_map
-                            else "",
-                            "featured": False,
+                            "style_tag": tag_str,
+                            "sample_text": "",
+                            "featured": is_multi,
+                            "quality_tier": "hd" if is_multi else "standard",
+                            "multilingual": is_multi,
                         }
                     )
             except Exception as exc:
                 self._edge_online = False
                 logger.info("Could not refresh full Edge voice catalog: %s", exc)
 
-            # Append local offline pyttsx3 voices if available
+            # 5. Local offline pyttsx3 voices
             offline_voices = await asyncio.to_thread(self._offline.list_voices)
             for ov in offline_voices:
                 if ov["id"] not in seen_ids:
@@ -424,6 +611,8 @@ class TTSEngineManager:
     def status(self) -> Dict[str, Any]:
         return {
             "edge_online": self._edge_online,
+            "openai_configured": bool(self._get_api_key("openai")),
+            "elevenlabs_configured": bool(self._get_api_key("elevenlabs")),
             "offline_pyttsx3": self._offline.is_available(),
             "cache": self.cache.stats(),
         }

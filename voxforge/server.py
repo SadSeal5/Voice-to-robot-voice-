@@ -1,4 +1,4 @@
-"""FastAPI backend and WebSocket pipeline for VoxForge Studio."""
+"""FastAPI backend, Virtual Microphone routing API, and WebSocket pipeline for VoxForge Studio."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from voxforge import __app_name__, __version__
+from voxforge.audio_router import VirtualMicRouter
 from voxforge.config import (
     DEFAULT_STT_LANGUAGE,
     DEFAULT_VOICE,
@@ -39,14 +40,33 @@ class TTSRequest(BaseModel):
     engine: str = Field(default="auto")
     fx_preset: str = Field(default="none")
     fx_intensity: float = Field(default=0.78, ge=0.0, le=1.0)
+    route_to_virtual_mic: Optional[bool] = Field(default=None)
+
+
+class AudioRouteConfigRequest(BaseModel):
+    enabled: Optional[bool] = None
+    device_id: Optional[int] = None
+    gain: Optional[float] = Field(default=None, ge=0.05, le=1.5)
+    monitor_browser: Optional[bool] = None
+
+
+class AudioTestRequest(BaseModel):
+    device_id: Optional[int] = None
+
+
+class ProviderKeyRequest(BaseModel):
+    provider: str = Field(..., pattern="^(openai|elevenlabs)$")
+    api_key: str = Field(default="")
 
 
 def create_app(
     tts_manager: Optional[TTSEngineManager] = None,
     stt_manager: Optional[STTEngineManager] = None,
+    audio_router: Optional[VirtualMicRouter] = None,
 ) -> FastAPI:
     tts = tts_manager or TTSEngineManager()
     stt = stt_manager or STTEngineManager()
+    router = audio_router or VirtualMicRouter()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -55,16 +75,18 @@ def create_app(
             yield
         finally:
             warm_task.cancel()
+            router.shutdown()
             tts.shutdown()
 
     app = FastAPI(
         title=__app_name__,
         version=__version__,
-        description="Modern low-latency Voice-to-TTS and Neural/Robot Voice Studio.",
+        description="Modern low-latency Voice-to-TTS, HD Neural Voices, Robot DSP, and Virtual Microphone Studio.",
         lifespan=lifespan,
     )
     app.state.tts = tts
     app.state.stt = stt
+    app.state.router = router
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -84,6 +106,7 @@ def create_app(
             "version": __version__,
             "tts": tts.status(),
             "stt": stt.status(),
+            "audio_router": router.status(),
         }
 
     @app.get("/api/presets")
@@ -104,7 +127,7 @@ def create_app(
             "defaults": {
                 "voice": DEFAULT_VOICE,
                 "stt_language": DEFAULT_STT_LANGUAGE,
-                "fx_preset": "robot",
+                "fx_preset": "studio",
                 "fx_intensity": 0.78,
             },
         }
@@ -113,6 +136,7 @@ def create_app(
     async def list_voices(
         locale: Optional[str] = Query(default=None),
         gender: Optional[str] = Query(default=None),
+        quality: Optional[str] = Query(default=None),
         q: Optional[str] = Query(default=None),
         featured_only: bool = Query(default=False),
         refresh: bool = Query(default=False),
@@ -122,10 +146,20 @@ def create_app(
         filtered = voices
         if featured_only:
             filtered = [v for v in filtered if v.get("featured")]
+        if quality and quality.lower() != "all":
+            qual = quality.lower()
+            filtered = [
+                v for v in filtered if str(v.get("quality_tier", "")).lower() == qual
+            ]
         if locale and locale.lower() != "all":
             loc = locale.lower()
             filtered = [
-                v for v in filtered if str(v.get("locale", "")).lower().startswith(loc)
+                v
+                for v in filtered
+                if any(
+                    part.strip().lower().startswith(loc)
+                    for part in str(v.get("locale", "")).split(",")
+                )
             ]
         if gender and gender.lower() != "all":
             g = gender.lower()
@@ -139,6 +173,7 @@ def create_app(
                 or needle in str(v.get("language", "")).lower()
                 or needle in str(v.get("id", "")).lower()
                 or needle in str(v.get("locale", "")).lower()
+                or needle in str(v.get("style_tag", "")).lower()
             ]
 
         return {
@@ -146,6 +181,75 @@ def create_app(
             "total": len(voices),
             "voices": filtered,
         }
+
+    @app.post("/api/providers/key")
+    async def set_provider_key(req: ProviderKeyRequest) -> dict:
+        """Configure optional in-memory API key for OpenAI HD or ElevenLabs voices."""
+        try:
+            tts.set_provider_key(req.provider, req.api_key)
+            voices = await tts.list_voices(force_refresh=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "status": "updated",
+            "tts": tts.status(),
+            "total_voices": len(voices),
+        }
+
+    # -----------------------------------------------------------------------
+    # Virtual Microphone / Dedicated Voice Input Routing Endpoints
+    # -----------------------------------------------------------------------
+
+    @app.get("/api/audio/devices")
+    async def list_audio_devices(refresh: bool = Query(default=False)) -> dict:
+        devices = await asyncio.to_thread(router.list_output_devices, refresh)
+        return {
+            "devices": [d.to_dict() for d in devices],
+            "status": router.status(),
+        }
+
+    @app.post("/api/audio/route")
+    async def configure_audio_route(req: AudioRouteConfigRequest) -> dict:
+        try:
+            status = await asyncio.to_thread(
+                router.configure,
+                req.enabled,
+                req.device_id,
+                req.gain,
+                req.monitor_browser,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"status": status}
+
+    @app.post("/api/audio/test")
+    async def test_virtual_mic(req: AudioTestRequest) -> dict:
+        ok = await asyncio.to_thread(router.play_test_chime, req.device_id)
+        if not ok:
+            raise HTTPException(
+                status_code=422,
+                detail="Test sinyali gönderilemedi. Önce geçerli bir ses çıkış / sanal mikrofon cihazı seçin.",
+            )
+        return {"status": "playing", "router": router.status()}
+
+    @app.post("/api/audio/stop")
+    async def stop_virtual_mic() -> dict:
+        router.stop()
+        return {"status": "stopped"}
+
+    @app.post("/api/audio/virtual-mic/create")
+    async def create_virtual_mic() -> dict:
+        try:
+            res = await asyncio.to_thread(router.create_linux_virtual_mic)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return res
+
+    # -----------------------------------------------------------------------
+    # TTS, STT & Voice-to-TTS Pipeline
+    # -----------------------------------------------------------------------
 
     @app.post("/api/tts")
     async def synthesize_tts(req: TTSRequest) -> Response:
@@ -166,6 +270,15 @@ def create_app(
             logger.exception("TTS synthesis failed")
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+        should_route = (
+            req.route_to_virtual_mic
+            if req.route_to_virtual_mic is not None
+            else router.is_enabled
+        )
+        routed = False
+        if should_route and router.is_enabled:
+            routed = router.enqueue_audio(result.audio_bytes, interrupt=True)
+
         headers = {
             "X-Engine": result.engine_used,
             "X-Voice": result.voice_used,
@@ -174,6 +287,7 @@ def create_app(
             "X-DSP-Ms": str(result.dsp_ms),
             "X-Total-Ms": str(result.total_ms),
             "X-Cache-Hit": "1" if result.cache_hit else "0",
+            "X-Virtual-Mic-Routed": "1" if routed else "0",
             "Cache-Control": "no-store",
         }
         return Response(
@@ -225,10 +339,11 @@ def create_app(
         pitch: int = Form(default=0),
         volume: int = Form(default=0),
         tts_engine: str = Form(default="auto"),
-        fx_preset: str = Form(default="robot"),
+        fx_preset: str = Form(default="studio"),
         fx_intensity: float = Form(default=0.78),
+        route_to_virtual_mic: Optional[bool] = Form(default=None),
     ) -> JSONResponse:
-        """Single-round-trip Voice -> STT -> Neural TTS + Robot DSP FX pipeline."""
+        """Single-round-trip Voice -> STT -> HD Neural TTS + DSP -> Optional Virtual Mic output."""
         pipeline_start = time.perf_counter()
         audio_bytes = await audio.read()
         if not audio_bytes:
@@ -258,6 +373,7 @@ def create_app(
                         "dsp_ms": 0.0,
                         "total_ms": total_ms,
                         "cache_hit": False,
+                        "virtual_mic_routed": False,
                         "duration_s": stt_res.duration_s,
                     },
                 }
@@ -278,6 +394,15 @@ def create_app(
             logger.exception("Voice-to-TTS synthesis stage failed")
             raise HTTPException(status_code=502, detail=f"TTS error: {exc}") from exc
 
+        should_route = (
+            route_to_virtual_mic
+            if route_to_virtual_mic is not None
+            else router.is_enabled
+        )
+        routed = False
+        if should_route and router.is_enabled:
+            routed = router.enqueue_audio(tts_res.audio_bytes, interrupt=True)
+
         total_ms = round((time.perf_counter() - pipeline_start) * 1000.0, 2)
         return JSONResponse(
             {
@@ -294,6 +419,7 @@ def create_app(
                     "dsp_ms": tts_res.dsp_ms,
                     "total_ms": total_ms,
                     "cache_hit": tts_res.cache_hit,
+                    "virtual_mic_routed": routed,
                     "duration_s": stt_res.duration_s,
                 },
             }
@@ -339,6 +465,16 @@ def create_app(
                             fx_preset=str(msg.get("fx_preset", "none")),
                             fx_intensity=float(msg.get("fx_intensity", 0.78)),
                         )
+                        req_route = msg.get("route_to_virtual_mic")
+                        should_route = (
+                            bool(req_route)
+                            if req_route is not None
+                            else router.is_enabled
+                        )
+                        routed = False
+                        if should_route and router.is_enabled:
+                            routed = router.enqueue_audio(res.audio_bytes, interrupt=True)
+
                         await ws.send_json(
                             {
                                 "type": "audio",
@@ -356,6 +492,7 @@ def create_app(
                                     "dsp_ms": res.dsp_ms,
                                     "total_ms": res.total_ms,
                                     "cache_hit": res.cache_hit,
+                                    "virtual_mic_routed": routed,
                                 },
                             }
                         )
