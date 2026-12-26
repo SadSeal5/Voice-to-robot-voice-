@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxForge Studio — Sesten TTS'e ve Robot Ses Stüdyosu</title>
+  <meta
+    name="description"
+    content="Düşük gecikmeli sesten TTS'e dönüştürücü, 300+ nöral ses ve gerçek zamanlı robot DSP efekt stüdyosu."
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181a1d'/%3E%3Crect x='8' y='11' width='3' height='10' rx='1.5' fill='%23e85d2a' opacity='.75'/%3E%3Crect x='14.5' y='7' width='3' height='18' rx='1.5' fill='%23e85d2a'/%3E%3Crect x='21' y='10' width='3' height='12' rx='1.5' fill='%23e85d2a' opacity='.85'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Top Console Bar -->
+    <header class="studio-header">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="brand-copy">
+          <h1>VoxForge Studio</h1>
+          <span class="brand-version">v2.0 · VOICE TO TTS</span>
+        </div>
+      </div>
+
+      <nav class="mode-switch" role="tablist" aria-label="Stüdyo Modu">
+        <button
+          id="tab-voice"
+          class="mode-btn is-active"
+          role="tab"
+          aria-selected="true"
+          data-mode="voice"
+          type="button"
+        >
+          <span data-i18n="modeVoice">Sesten TTS'e</span>
+        </button>
+        <button
+          id="tab-text"
+          class="mode-btn"
+          role="tab"
+          aria-selected="false"
+          data-mode="text"
+          type="button"
+        >
+          <span data-i18n="modeText">Metinden Sese</span>
+        </button>
+      </nav>
+
+      <div class="header-meta">
+        <div class="status-readout" id="connection-status" aria-live="polite">
+          <span class="status-dot" id="status-dot"></span>
+          <span class="status-label" id="status-text">Bağlanıyor...</span>
+        </div>
+        <button
+          id="ui-lang-toggle"
+          class="ghost-btn mono-btn"
+          type="button"
+          title="Arayüz Dili / UI Language"
+        >
+          TR / EN
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Studio Console -->
+    <main class="studio-grid">
+      <!-- Left Column: Visualizer, Live Voice Capture, Text Deck, Transport & History -->
+      <section class="stage-column" aria-label="Ses Sahnesi">
+        <!-- Acoustic Visualizer Deck -->
+        <div class="deck visualizer-deck">
+          <div class="deck-header">
+            <div class="deck-title-group">
+              <span class="deck-label" data-i18n="signalMonitor">SİNYAL MONİTÖRÜ</span>
+              <span class="active-voice-readout" id="active-voice-label">Ahmet (Neural) · Klasik Robot</span>
+            </div>
+            <div class="telemetry-strip" aria-label="Performans Telemetrisi">
+              <div class="metric-item">
+                <span class="metric-key">STT</span>
+                <span class="metric-val" id="metric-stt">—</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-key">TTS</span>
+                <span class="metric-val" id="metric-tts">—</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-key">DSP</span>
+                <span class="metric-val" id="metric-dsp">—</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-key" data-i18n="metricTotal">TOPLAM</span>
+                <span class="metric-val metric-accent" id="metric-total">—</span>
+              </div>
+              <span class="cache-tag" id="metric-cache" hidden>CACHE</span>
+            </div>
+          </div>
+
+          <div class="visualizer-frame">
+            <canvas id="waveform-canvas" width="840" height="140" aria-label="Canlı ses dalgası göstergesi"></canvas>
+            <div class="visualizer-overlay">
+              <span class="signal-state" id="signal-state">HAZIR</span>
+              <span class="vu-readout" id="vu-readout">-∞ dB</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Voice-to-TTS Live Capture Deck -->
+        <div class="deck voice-deck" id="voice-capture-deck">
+          <div class="deck-header">
+            <span class="deck-label" data-i18n="voicePipeline">SESTEN TTS'E CANLI HAT</span>
+            <div class="capture-options">
+              <label class="inline-select">
+                <span data-i18n="sttMethod">Tanıma</span>
+                <select id="stt-method-select">
+                  <option value="browser" data-i18n="sttBrowser">Canlı Akış (Tarayıcı · En Hızlı)</option>
+                  <option value="server-auto" data-i18n="sttServerAuto">Stüdyo Kayıt (Sunucu · Otomatik)</option>
+                  <option value="server-google" data-i18n="sttServerGoogle">Stüdyo Kayıt (Google STT)</option>
+                  <option value="server-whisper" data-i18n="sttServerWhisper">Stüdyo Kayıt (Yerel Whisper)</option>
+                </select>
+              </label>
+              <label class="inline-select">
+                <span data-i18n="speechLang">Dil</span>
+                <select id="stt-lang-select"></select>
+              </label>
+            </div>
+          </div>
+
+          <div class="capture-controls">
+            <button id="mic-toggle-btn" class="mic-trigger" type="button">
+              <span class="mic-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+              </span>
+              <span class="mic-copy">
+                <strong id="mic-btn-title" data-i18n="startListening">Mikrofonu Başlat</strong>
+                <small id="mic-btn-sub" data-i18n="startListeningSub">Konuştuğunuz anda seçili TTS sesine dönüşür</small>
+              </span>
+              <span class="rec-timer" id="rec-timer">00:00</span>
+            </button>
+
+            <div class="toggle-group">
+              <label class="switch-row">
+                <input type="checkbox" id="auto-speak-toggle" checked />
+                <span class="switch-track"></span>
+                <span data-i18n="autoSpeak">Otomatik Seslendir</span>
+              </label>
+              <label class="switch-row">
+                <input type="checkbox" id="continuous-toggle" checked />
+                <span class="switch-track"></span>
+                <span data-i18n="continuousMode">Sürekli Dinle</span>
+              </label>
+              <label class="upload-audio-btn" for="audio-file-input">
+                <input
+                  id="audio-file-input"
+                  type="file"
+                  accept="audio/*,.wav,.mp3,.ogg,.webm,.m4a"
+                  hidden
+                />
+                <span data-i18n="uploadAudio">Ses Dosyası Çevir</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="interim-bar" id="interim-bar">
+            <span class="interim-tag" data-i18n="liveCaption">CANLI ALGILAMA</span>
+            <p class="interim-text" id="interim-text" data-i18n="interimPlaceholder">
+              Konuşmaya başladığınızda canlı döküm burada görünür...
+            </p>
+          </div>
+        </div>
+
+        <!-- Text / Transcript & Action Deck -->
+        <div class="deck editor-deck">
+          <div class="deck-header">
+            <span class="deck-label" data-i18n="textBuffer">METİN &amp; DÖKÜM ALANI</span>
+            <div class="sample-chips" aria-label="Hızlı Örnekler">
+              <button class="chip-btn" type="button" data-sample="tr1">TR · Robot</button>
+              <button class="chip-btn" type="button" data-sample="tr2">TR · Stüdyo</button>
+              <button class="chip-btn" type="button" data-sample="en1">EN · Droid</button>
+            </div>
+          </div>
+
+          <textarea
+            id="text-input"
+            class="studio-textarea"
+            rows="4"
+            maxlength="2000"
+            placeholder="Konuşmanız buraya yazılır veya doğrudan metin girip seslendirebilirsiniz..."
+          ></textarea>
+
+          <div class="editor-footer">
+            <span class="char-counter" id="char-counter">0 / 2000</span>
+            <div class="action-buttons">
+              <button id="clear-text-btn" class="ghost-btn" type="button" data-i18n="clear">Temizle</button>
+              <button id="stop-audio-btn" class="ghost-btn" type="button" data-i18n="stop">Durdur</button>
+              <button id="speak-btn" class="primary-btn" type="button">
+                <span id="speak-btn-label" data-i18n="synthesizeSpeak">Seslendir</span>
+                <kbd>Ctrl+↵</kbd>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Playback Transport & History -->
+        <div class="deck transport-deck">
+          <div class="transport-bar">
+            <button id="play-pause-btn" class="icon-btn" type="button" disabled aria-label="Oynat / Duraklat">
+              <svg id="play-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <polygon points="6,4 20,12 6,20"/>
+              </svg>
+              <svg id="pause-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" hidden>
+                <rect x="6" y="4" width="4" height="16"/>
+                <rect x="14" y="4" width="4" height="16"/>
+              </svg>
+            </button>
+
+            <div class="scrubber-wrap">
+              <input id="audio-scrubber" type="range" min="0" max="1000" value="0" disabled aria-label="Oynatma konumu" />
+              <div class="time-row">
+                <span id="time-current">0:00</span>
+                <span id="current-take-meta" class="take-meta" data-i18n="noAudioYet">Henüz ses üretilmedi</span>
+                <span id="time-total">0:00</span>
+              </div>
+            </div>
+
+            <button id="download-btn" class="ghost-btn" type="button" disabled data-i18n="download">
+              İndir
+            </button>
+          </div>
+
+          <div class="history-section">
+            <div class="deck-header compact-header">
+              <span class="deck-label" data-i18n="recentTakes">SON KAYITLAR</span>
+              <button id="clear-cache-btn" class="text-link-btn" type="button" data-i18n="clearCache">
+                Önbelleği Temizle
+              </button>
+            </div>
+            <ul id="history-list" class="history-list">
+              <li class="history-empty" data-i18n="historyEmpty">
+                Üretilen TTS ve robot sesleri burada listelenir.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: DSP Effects Rack, Prosody Controls, Voice Browser -->
+      <aside class="rack-column" aria-label="Ses ve Efekt Kontrol Paneli">
+        <!-- DSP Voice FX Rack -->
+        <div class="deck fx-deck">
+          <div class="deck-header">
+            <span class="deck-label" data-i18n="dspEffects">ROBOT &amp; SES EFEKTLERİ (DSP)</span>
+            <span class="fx-active-desc" id="fx-description">Ring modülasyon ve metalik rezonatör.</span>
+          </div>
+          <div class="fx-grid" id="fx-grid" role="radiogroup" aria-label="Ses Efekti Seçimi"></div>
+          <div class="slider-control fx-mix-row">
+            <div class="slider-label-row">
+              <label for="fx-intensity-slider" data-i18n="fxIntensity">Efekt Yoğunluğu</label>
+              <span class="mono-val" id="fx-intensity-val">78%</span>
+            </div>
+            <input id="fx-intensity-slider" type="range" min="0" max="100" value="78" />
+          </div>
+        </div>
+
+        <!-- Prosody & Engine Controls -->
+        <div class="deck prosody-deck">
+          <div class="deck-header">
+            <span class="deck-label" data-i18n="voiceTuning">SES AYARLARI</span>
+            <button id="reset-tuning-btn" class="text-link-btn" type="button" data-i18n="reset">Sıfırla</button>
+          </div>
+
+          <div class="tuning-grid">
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label for="rate-slider" data-i18n="speed">Hız</label>
+                <span class="mono-val" id="rate-val">+0%</span>
+              </div>
+              <input id="rate-slider" type="range" min="-50" max="100" value="0" />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label for="pitch-slider" data-i18n="pitch">Perde (Pitch)</label>
+                <span class="mono-val" id="pitch-val">+0 Hz</span>
+              </div>
+              <input id="pitch-slider" type="range" min="-50" max="50" value="0" />
+            </div>
+
+            <div class="slider-control">
+              <div class="slider-label-row">
+                <label for="volume-slider" data-i18n="volume">Ses Düzeyi</label>
+                <span class="mono-val" id="volume-val">+0%</span>
+              </div>
+              <input id="volume-slider" type="range" min="-50" max="50" value="0" />
+            </div>
+
+            <div class="engine-select-row">
+              <label for="tts-engine-select" data-i18n="ttsEngine">TTS Motoru</label>
+              <select id="tts-engine-select">
+                <option value="auto" data-i18n="engineAuto">Otomatik (Hibrit · Önerilen)</option>
+                <option value="edge" data-i18n="engineEdge">Edge Neural TTS (300+ Ses)</option>
+                <option value="pyttsx3" data-i18n="engineOffline">Çevrimdışı (pyttsx3)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Voice Catalog Browser -->
+        <div class="deck voices-deck">
+          <div class="deck-header">
+            <span class="deck-label" data-i18n="voiceLibrary">TTS SES KATALOĞU</span>
+            <span class="voice-count-badge" id="voice-count-badge">0 ses</span>
+          </div>
+
+          <div class="voice-filters">
+            <input
+              id="voice-search-input"
+              type="search"
+              class="search-input"
+              placeholder="Ses, dil veya kod ara (ör. Ahmet, Aria, tr-TR)..."
+              aria-label="Ses ara"
+            />
+            <div class="filter-pills" id="locale-filter-pills">
+              <button class="pill-btn is-active" type="button" data-locale="featured" data-i18n="filterFeatured">Öne Çıkanlar</button>
+              <button class="pill-btn" type="button" data-locale="tr">Türkçe</button>
+              <button class="pill-btn" type="button" data-locale="en">English</button>
+              <button class="pill-btn" type="button" data-locale="de">Deutsch</button>
+              <button class="pill-btn" type="button" data-locale="ja">日本語</button>
+              <button class="pill-btn" type="button" data-locale="all" data-i18n="filterAll">Tümü</button>
+            </div>
+            <div class="gender-filter-row">
+              <button class="mini-pill is-active" type="button" data-gender="all" data-i18n="genderAll">Tümü</button>
+              <button class="mini-pill" type="button" data-gender="Male" data-i18n="genderMale">Erkek</button>
+              <button class="mini-pill" type="button" data-gender="Female" data-i18n="genderFemale">Kadın</button>
+            </div>
+          </div>
+
+          <div id="voice-list" class="voice-list" role="listbox" aria-label="TTS Ses Listesi">
+            <div class="voice-loading" data-i18n="loadingVoices">Ses kataloğu yükleniyor...</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Toast feedback banner -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
